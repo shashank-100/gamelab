@@ -29,9 +29,36 @@ class EditTask:
     checks: list  # (path, expected) or (path, "missing") or ("any", list_path, {field: value})
     start: dict = field(repr=False, default=None)
     solution: str = ""  # a reference edit that earns reward 1.0
+    kind: str = ""
 
     def game_yaml(self):
         return yaml.safe_dump(self.start, sort_keys=False, default_flow_style=None, width=120)
+
+
+def sim_passes(spec, check) -> bool:
+    """A ("sim", {...}) check: run the simulator on `seeds` seeds and test every assertion (bench.py's assertion format)."""
+    from ..bench import POLICIES, _check_run
+    n = check.get("seeds", 5)
+    runs = [engines.run(spec, i, policy=POLICIES[check.get("policy", "auto")]) for i in range(n)]
+    for a in check["assert"]:
+        if "rate" in a:
+            hit = sum(_check_run(r, a["rate"])[0] for r in runs) / n
+            if not a.get("min", 0) <= hit <= a.get("max", 1):
+                return False
+        elif not all(_check_run(r, a)[0] for r in runs):
+            return False
+    return True
+
+
+def clean(text: str) -> str:
+    """A model completion -> edit lines: drop any thinking block and code fences."""
+    return text.split("</think>")[-1].strip().strip("`").strip()
+
+
+def score_pair(args) -> float:
+    """(task, raw completion) -> reward. Top-level so a process pool can run it without importing the trainer."""
+    t, text = args
+    return reward(t, clean(text))[0]
 
 
 def reward(task: EditTask, completion: str) -> tuple[float, str]:
@@ -46,7 +73,9 @@ def reward(task: EditTask, completion: str) -> tuple[float, str]:
     ok = 0
     for c in task.checks:
         try:
-            if c[0] == "any":
+            if c[0] == "sim":
+                ok += sim_passes(rep.spec, c[1])
+            elif c[0] == "any":
                 items = get_path(now, c[1])
                 ok += any(all(_eq(it.get(k), v) for k, v in c[2].items()) for it in items)
             elif c[1] == "missing":

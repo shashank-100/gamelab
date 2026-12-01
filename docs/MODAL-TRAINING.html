@@ -1,0 +1,89 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gamelab Modal Training</title>
+<style>
+:root{--bg:#fafaf8;--fg:#1d1d1b;--muted:#6b6b66;--card:#fff;--line:#e4e3de;--accent:#2b5fd9;--warn:#a15c00}
+@media (prefers-color-scheme:dark){:root{--bg:#141413;--fg:#ececea;--muted:#9a9a94;--card:#1d1d1c;--line:#2e2e2c;--accent:#7aa2ff;--warn:#e0a050}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.6 -apple-system,system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:26px;line-height:1.25;margin:4px 0 6px}.sub{color:var(--muted);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 20px;margin-bottom:14px}
+h2{font-size:18px;margin:0 0 10px}h3{font-size:16px;margin:16px 0 6px}ul,ol{margin:0;padding-left:20px}li{margin:5px 0}
+a{color:var(--accent)}code{font-size:14px}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;overflow-x:auto;font-size:13px;line-height:1.45;margin:8px 0}
+table{border-collapse:collapse;width:100%;font-size:14px;display:block;overflow-x:auto}th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top}
+.key{border-left:4px solid var(--accent)}.warn{color:var(--warn)}.step{display:inline-block;background:var(--accent);color:var(--bg);border-radius:50%;width:24px;height:24px;text-align:center;line-height:24px;font-size:13px;font-weight:700;margin-right:8px}
+</style></head><body><main>
+<h1>Training the gamelab "tab model" on Modal</h1>
+<p class="sub">~/gamelab · docs/MODAL-TRAINING.html (Markdown copy: MODAL-TRAINING.md)</p>
+
+<div class="card key"><h2>Goal</h2>
+Train <b>Qwen3.5-9B</b> to write GameLab edits (<code>set</code> / <code>add</code> / <code>remove</code> lines) that pass the GameLab checker, with <b>SFT then GRPO</b>, on one Modal H100.
+This is Experiment D at a real model size. The laptop run used Qwen2.5-0.5B with MLX: 5% → 65% → 70%.</div>
+
+<div class="card"><h2>The setup and why</h2>
+<table><tr><th>Choice</th><th>Value</th><th>Why</th></tr>
+<tr><td>Model</td><td><code>unsloth/Qwen3.5-9B</code> (post-trained = instruct model)</td><td>Newest dense Qwen that fits RL on one GPU. Qwen3.5 has no separate "-Instruct" repo; the plain name is the instruct model</td></tr>
+<tr><td>Thinking</td><td>off (<code>enable_thinking=False</code>)</td><td>Edits are 1–3 short lines, so reasoning would waste tokens and the reward doesn't need it. Off by default for 9B anyway</td></tr>
+<tr><td>Library</td><td>Unsloth + TRL (<code>SFTTrainer</code>, <code>GRPOTrainer</code>)</td><td>Unsloth's Qwen3.5 guide: bf16 LoRA for 9B needs ~22 GB, and GRPO works with <code>fast_inference=False</code></td></tr>
+<tr><td>Generation during RL</td><td>Unsloth/transformers, not vLLM</td><td>Unsloth's guide: Qwen3.5 GRPO needs <code>fast_inference=False</code></td></tr>
+<tr><td>Precision</td><td>bf16 LoRA, <b>not</b> 4-bit</td><td>Unsloth: QLoRA isn't recommended for Qwen3.5 (quantization differences)</td></tr>
+<tr><td>LoRA</td><td>r = 16, alpha = 32, all linear layers</td><td>Unsloth defaults (q, k, v, o, gate, up, down)</td></tr>
+<tr><td>GPU</td><td>1 × H100 80 GB</td><td>22 GB model + LoRA + 64 sampled completions per step fit comfortably</td></tr>
+<tr><td>Reward</td><td><code>gamelab.rl.tasks.reward</code>, unchanged</td><td>1.0 correct and in scope · 0.25 × checks passed if partly right · 0 if correct but out of scope · −0.5 unparseable or invalid game</td></tr>
+<tr><td>Data</td><td>procedural tasks from <code>gamelab.rl.tasks.dataset</code></td><td>Train seed 7, SFT seed 99, held-out seed 12345 (same held-out generator as the laptop run, so numbers are comparable)</td></tr>
+</table></div>
+
+<div class="card"><h2>Files</h2>
+<table><tr><th>File</th><th>What it does</th></tr>
+<tr><td><code>modal_train.py</code></td><td>The Modal app: builds the GPU image, mounts <code>src/</code> and <code>games/</code>, runs training on an H100 with a hard timeout, saves results to the <code>gamelab-runs</code> volume</td></tr>
+<tr><td><code>src/gamelab/rl/train_unsloth.py</code></td><td>Runs inside the container: load model → base eval → SFT → eval → GRPO with held-out evals → keep the best adapter → summary</td></tr>
+<tr><td><code>docs/MODAL-TRAINING.html</code></td><td>This page</td></tr>
+</table></div>
+
+<div class="card"><h2>Step by step</h2>
+
+<h3><span class="step">0</span>Prerequisites (done)</h3>
+<ul><li>Modal CLI installed and logged in (<code>modal profile current</code> → <code>shashanktcoding</code>).</li>
+<li>No Hugging Face token needed: Qwen3.5-9B is Apache-2.0 and public.</li></ul>
+
+<h3><span class="step">1</span>Smoke test (about 10 min, about $1)</h3>
+<p>Same code path with a tiny model and a few steps, to catch install or API errors before paying for the real run.</p>
+<pre>cd ~/gamelab
+modal run modal_train.py --model unsloth/Qwen3.5-0.8B --name smoke --sft-steps 5 --grpo-steps 3 --eval-n 16</pre>
+<p>Pass condition: the log shows <code>base</code>, <code>after_sft</code>, a GRPO step with a reward, and <code>final</code>, and <code>summary.json</code> is written.</p>
+
+<h3><span class="step">2</span>Full run (about 1.5–2.5 h, about $6–10)</h3>
+<pre>modal run --detach modal_train.py --name qwen35-9b --sft-steps 60 --grpo-steps 120 --eval-n 200</pre>
+<ul><li><code>--detach</code>: the job keeps running if the laptop sleeps. It still stops on its own.</li>
+<li><b>Auto-release:</b> the function has a hard 4 h <code>timeout</code>. When training ends or the timeout hits, the container exits and the GPU is released.</li></ul>
+<p>What happens inside:</p>
+<ol><li>Load Qwen3.5-9B in bf16 and add LoRA.</li>
+<li><b>Base eval</b> on 200 held-out tasks (greedy).</li>
+<li><b>SFT warm-up</b>: 60 steps × 16 reference edits, lr 1e-4, loss only on the edit.</li>
+<li><b>Eval after SFT.</b></li>
+<li><b>GRPO</b>: each step = 8 requests × 8 sampled edits (temperature 1.0), scored by the checker, advantages normalized within each request's group, lr 1e-5, 120 steps. Held-out eval every 30 steps; the best adapter by held-out mean reward is kept.</li>
+<li><b>Final eval</b>, <code>summary.json</code>, adapters saved.</li></ol>
+
+<h3><span class="step">3</span>Watch it</h3>
+<pre>modal app list                       # is it running?
+modal app logs gamelab-train         # live log: one JSON line per eval / step</pre>
+
+<h3><span class="step">4</span>Get the results</h3>
+<pre>modal volume get gamelab-runs qwen35-9b ./runs/
+cat runs/qwen35-9b/summary.json</pre>
+<p><code>runs/&lt;name&gt;/</code> contains <code>log.jsonl</code> (every step and eval), <code>summary.json</code> (base / after SFT / best / final), and <code>best_adapter/</code> and <code>final_adapter/</code> (LoRA weights).</p>
+
+<h3><span class="step">5</span>Read the result</h3>
+<p>Compare with the laptop run (same held-out generator; 60 tasks there vs. 200 here):</p>
+<table><tr><th>Stage</th><th>Laptop: Qwen2.5-0.5B</th><th>Modal: Qwen3.5-9B</th></tr>
+<tr><td>Base</td><td>5% accuracy, 95% invalid</td><td>(fill in)</td></tr>
+<tr><td>After SFT</td><td>65%, 13% invalid</td><td>(fill in)</td></tr>
+<tr><td>After GRPO (best)</td><td>70%, 3% invalid</td><td>(fill in)</td></tr></table>
+<p>What to look for: a 9B base model should already write many valid edits from the prompt alone, so the interesting numbers are how much SFT and GRPO add on top, and whether GRPO lowers the invalid rate further.</p>
+</div>
+
+<div class="card"><h2>Costs and safety</h2>
+<ul><li>H100 on Modal is about $4/hour, billed per second only while the container runs.</li>
+<li>Hard stop: 4 h timeout on the function. The smoke run uses the same timeout.</li>
+<li>To stop early: <code>modal app stop gamelab-train</code>.</li></ul></div>
+</main></body></html>
