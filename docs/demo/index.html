@@ -236,7 +236,7 @@ function build(i) {
 }
 
 // ---------- playback ----------
-let t = 0, prevT = 0, playing = true, speed = 1, evIdx = 0, done = false, shake = 0;
+let t = 0, prevT = 0, playing = true, speed = 1, evIdx = 0, done = false, shake = 0, realDt = 0;
 const target = new THREE.Vector3();
 const banner = document.getElementById("banner");
 const koflash = document.getElementById("koflash");
@@ -354,7 +354,7 @@ function update() {
   const ang = t * 0.1 + 0.6;
   target.lerp(new THREE.Vector3(c.x * 0.75, 0.6, c.z * 0.75), 0.08);
   camera.position.lerp(new THREE.Vector3(target.x + Math.sin(ang) * dist, dist * 0.62 + 1.5, target.z + Math.cos(ang) * dist), 0.07);
-  shake = Math.max(0, shake - sdt * 1.8);
+  shake = Math.max(0, shake - realDt * 1.8); // real time: sim time stops at the end and on pause, which froze the shake on
   camera.position.x += (Math.random() - 0.5) * shake * 0.5; camera.position.y += (Math.random() - 0.5) * shake * 0.5;
   camera.lookAt(target);
   const sc = document.getElementById("scrub"); sc.value = Math.round(t / replay.duration * sc.max);
@@ -380,7 +380,7 @@ const start = () => { pick.value = params.get("fight") || 0; build(+pick.value);
 new GLTFLoader().load(MODEL, g => { gltf = g; start(); }, undefined, () => start());
 let last = performance.now();
 renderer.setAnimationLoop(now => {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; realDt = dt;
   if (replay && playing && !done && !window.__recording) t = Math.min(replay.duration, t + dt * speed * slowAt(t));
   update(); composer.render();
 });

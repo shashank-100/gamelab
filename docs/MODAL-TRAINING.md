@@ -76,9 +76,9 @@ Compare with the laptop run (same held-out generator, 60 tasks there vs 200 here
 
 | Stage | Laptop: Qwen2.5-0.5B | Modal: Qwen3.5-9B |
 |---|---|---|
-| Base | 5% accuracy, 95% invalid | (fill in) |
-| After SFT | 65%, 13% invalid | (fill in) |
-| After GRPO (best) | 70%, 3% invalid | (fill in) |
+| Base | 5% accuracy, 95% invalid | 87.5% (easy) · 50% (hard) |
+| After SFT | 65%, 13% invalid | 98.5% (easy) · 80% (hard) |
+| After GRPO (best) | 70%, 3% invalid | no signal (easy, stopped) · **92.5%** (hard) |
 
 What to look for: a 9B base model should already write many valid edits from the prompt alone, so the
 interesting numbers are how much SFT and GRPO add on top, and whether GRPO lowers the invalid rate further.
@@ -87,3 +87,7 @@ interesting numbers are how much SFT and GRPO add on top, and whether GRPO lower
 - H100 on Modal is about $4/hour, billed per second only while the container runs.
 - Hard stop: 4 h timeout on the function. The smoke run uses the same timeout.
 - To stop early: `modal app stop gamelab-train`.
+
+## Hard tasks
+Run with `modal run --detach modal_train.py --name qwen35-9b-hard --tasks hard --sft-steps 30 --grpo-steps 100 --eval-every 25 --max-completion 256`.
+Build the task set first with `PYTHONPATH=src python -m gamelab.rl.hard_tasks --out data/hard` (about 5 min on 8 cores). Full results: `docs/RESULTS.md`, Experiment E.

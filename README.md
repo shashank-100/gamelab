@@ -5,6 +5,8 @@
 
 **Agents change a game by editing a small design file; a deterministic physics simulator is the ground truth.**
 
+**Pixel replay viewer:** `docs/demo/pixel.html`, live at https://shashank-100.github.io/gamelab/docs/demo/pixel.html: the same fights as 2D pixel art, with our own fighters OTTO (heavy grappler), MARA (earth shaper) and NIX (light striker).
+
 **3D replay viewer:** `docs/demo/index.html`, live at https://shashank-100.github.io/gamelab/docs/demo/ (replays of real simulator runs: 1v1 and 3v3, walls, rocks, channels, ring-outs). Regenerate with `uv run python tools/export_replay.py`.
 
 | | Claude Opus 5.5, spec only | + run the simulator |
@@ -14,6 +16,7 @@
 
 Every miss without the simulator is a task where parameters interact (weight, friction, knockback).
 RL "tab model": Qwen 0.5B learns to write the edits from the simulator's checker, **5% → 65% (SFT) → 70% (GRPO)**.
+On a GPU, Qwen3.5-9B on harder, simulator-checked edit tasks: **50% → 80% (SFT) → 92.5% (GRPO)**; GRPO lifts "make the fight fair" from 41% to 85% ([details](docs/RESULTS.md), [how to run](docs/MODAL-TRAINING.md)).
 
 A character in the DSL (abridged from `games/pro_bending.yaml`):
 ```yaml
@@ -62,6 +65,7 @@ Credentials: `ANTHROPIC_API_KEY`, `.env` in this folder, or `ant auth login`.
 - v1 arena (20 tasks): DSL only 19/20, DSL + validate/simulate 20/20 (Claude Opus 5.5).
 - v2 brawler (18 tasks): DSL only 12/18, DSL + validate/simulate 17/18. Every miss without feedback is a balance task.
 - Experiment D, RL "tab model" (Qwen 0.5B on a laptop): 5% base -> 65% after SFT -> 70% after GRPO.
+- Experiment E, Qwen3.5-9B on a Modal H100: easy tasks saturate (87.5% base -> 98.5% SFT, GRPO gets no signal); hard simulator-checked tasks 50% -> 80% SFT -> 92.5% GRPO.
 
 ## Brawler (v2)
 Ring-out arena fighter: damage %, weight, knockback, walls, orbiting rocks, channeled abilities, jump, J/K/J+K buttons.

@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameLab Pixel Replays</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1a1020; --paper:#f6e7c8; --dim:#b9a27e; --red:#e04a3a; --blue:#3a8de0; --gold:#ffcf4a; --panel:#2a1830ee; }
+  * { box-sizing:border-box; }
+  html,body { margin:0; height:100%; background:var(--ink); color:var(--paper); overflow:hidden; font-family:"VT323",monospace; }
+  canvas#view { position:fixed; inset:0; width:100%; height:100%; image-rendering:pixelated; }
+  .hud { position:fixed; top:12px; left:12px; right:12px; display:flex; justify-content:space-between; align-items:flex-start; gap:12px; pointer-events:none; }
+  .side { display:flex; flex-direction:column; gap:6px; min-width:0; }
+  .side.right { align-items:flex-end; }
+  .card { display:flex; align-items:center; gap:8px; background:var(--panel); border:3px solid var(--ink); box-shadow:0 0 0 2px var(--team), 4px 4px 0 #0008; padding:6px 10px 6px 6px; }
+  .side.right .card { flex-direction:row-reverse; padding:6px 6px 6px 10px; }
+  .card canvas { width:48px; height:48px; image-rendering:pixelated; background:#0004; border:2px solid var(--team); }
+  .card .nm { font-family:"Press Start 2P"; font-size:10px; color:var(--team); }
+  .card .cls { font-size:16px; color:var(--dim); line-height:1; }
+  .card .pct { font-family:"Press Start 2P"; font-size:20px; margin-left:6px; text-shadow:3px 3px 0 #000; }
+  .side.right .card .pct { margin:0 6px 0 0; }
+  .card.out { opacity:.45; filter:grayscale(.7); }
+  .card.out .pct { font-size:12px; }
+  .mid { text-align:center; font-family:"Press Start 2P"; font-size:14px; color:var(--gold); text-shadow:3px 3px 0 #000; padding-top:6px; white-space:nowrap; }
+  .mid small { display:block; font-family:"VT323"; font-size:18px; color:var(--dim); margin-top:6px; }
+  .banner { position:fixed; inset:0; display:none; align-items:center; justify-content:center; flex-direction:column; pointer-events:none; }
+  .banner b { font-family:"Press Start 2P"; font-size:clamp(28px,7vw,72px); color:var(--gold); text-shadow:6px 6px 0 #000, -2px -2px 0 #000; letter-spacing:4px; }
+  .banner span { font-family:"VT323"; font-size:24px; color:var(--paper); margin-top:14px; text-shadow:2px 2px 0 #000; }
+  .feed { position:fixed; left:12px; bottom:64px; display:flex; flex-direction:column-reverse; gap:4px; pointer-events:none; }
+  .feed div { font-size:20px; background:#0008; padding:2px 8px; border-left:4px solid var(--dim); transition:opacity .8s; }
+  .feed div.ko { border-color:var(--gold); color:var(--gold); }
+  .bar { position:fixed; left:0; right:0; bottom:0; display:flex; gap:10px; align-items:center; padding:10px 12px; background:#120a18e6; border-top:3px solid #000; font-size:20px; flex-wrap:wrap; }
+  .bar button, .bar select { font-family:"Press Start 2P"; font-size:10px; background:var(--paper); color:var(--ink); border:3px solid #000; box-shadow:3px 3px 0 #000; padding:6px 10px; cursor:pointer; }
+  .bar input[type=range] { flex:1; min-width:120px; accent-color:var(--gold); }
+  .bar a { color:var(--gold); }
+  @media (max-width:640px){ .card .pct{font-size:14px} .card canvas{width:36px;height:36px} .mid{font-size:10px} .feed{display:none} }
+</style>
+</head>
+<body>
+<canvas id="view"></canvas>
+<div class="hud"><div class="side" id="left"></div><div class="mid" id="clock">0.0<small id="title"></small></div><div class="side right" id="right"></div></div>
+<div class="feed" id="feed"></div>
+<div class="banner" id="banner"><b id="bannerText"></b><span id="bannerSub"></span></div>
+<div class="bar">
+  <select id="pick"></select>
+  <button id="play">Pause</button>
+  <select id="speed"><option value="0.5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+  <input type="range" id="scrub" min="0" max="1000" value="0">
+  <span id="time">0.0s</span>
+  <a href="index.html">3D view</a>
+</div>
+<script src="replays.js"></script>
+<script>
+// ======================================================================= setup
+const R = window.REPLAYS, view = document.getElementById("view"), vctx = view.getContext("2d");
+const W = 480, H = 270;                                   // internal pixel resolution, scaled up crisply
+const buf = document.createElement("canvas"); buf.width = W; buf.height = H;
+const g = buf.getContext("2d"); g.imageSmoothingEnabled = false;
+const TEAM = { red: "#e04a3a", blue: "#3a8de0" };
+const TEAM_DARK = { red: "#8e2a22", blue: "#22568e" };
+
+// ======================================================================= our fighters (original pixel art, drawn from code)
+// Three roles from the sim: a heavy grappler, a light striker and an earth shaper. Each is built from simple
+// body parts so every pose (idle, walk, strike, cast, hurt, air, down) comes from one description.
+const SKIN = ["#c98b5a", "#e0b083", "#8a5a3c"];
+const CAST = {
+  wrestler:    { title: "OTTO",   cls: "heavy grappler", w: 8, h: 9, head: 4, skin: 0, hair: "#2b1a12", beard: true,
+                 body: "skin", accent: "belt", legs: "#3a2a28", feet: "#1e1414", arm: 3 },
+  ninja:       { title: "NIX",       cls: "light striker",  w: 5, h: 8, head: 3, skin: 1, hair: "#16121c", mask: "#16121c",
+                 body: "#1f1b2a", accent: "scarf", legs: "#1f1b2a", feet: "#0e0c12", arm: 2 },
+  earthbender: { title: "MARA",     cls: "earth shaper",   w: 6, h: 9, head: 3, skin: 2, hair: "#e9e2d0", bun: true,
+                 body: "#6b7a3a", accent: "sash", legs: "#4d5a2a", feet: "#2c2418", arm: 2, gauntlet: "#8d8a80" },
+};
+
+function px(c, x, y, w, h, col) { c.fillStyle = col; c.fillRect(Math.round(x), Math.round(y), w, h); }
+
+// draw one fighter with feet at (0,0); pose: idle|walk|strike|cast|hurt|air|down ; ph: animation phase
+function drawFighter(c, kind, team, pose, ph, flip) {
+  const d = CAST[kind] || CAST.ninja, tc = TEAM[team] || "#ddd", td = TEAM_DARK[team] || "#888";
+  const skin = SKIN[d.skin], body = d.body === "skin" ? skin : d.body;
+  c.save(); if (flip) c.scale(-1, 1);
+  if (pose === "down") {                       // lying flat, head toward the back
+    px(c, -d.h - d.head - 2, -3, d.h + 4, 3, body); px(c, -d.h - d.head - 4, -4, d.head + 1, d.head, skin);
+    px(c, 2, -3, 6, 2, d.legs); px(c, -d.h + 1, -4, 4, 1, tc); c.restore(); return;
+  }
+  const bob = pose === "idle" ? (ph % 2 < 1 ? 0 : 1) : 0;
+  const lean = pose === "strike" ? 2 : pose === "hurt" ? -2 : 0;
+  const crouch = pose === "cast" ? 2 : 0;
+  const legH = 5 - crouch, torsoY = -legH - d.h + bob + crouch * 0;
+  // legs
+  const step = pose === "walk" ? (ph % 2 < 1 ? 2 : -2) : pose === "air" ? 3 : 0;
+  px(c, -d.w / 2 + 1 - step / 2, -legH, 2, legH, d.legs); px(c, d.w / 2 - 3 + step / 2, -legH, 2, legH, d.legs);
+  px(c, -d.w / 2 + 1 - step / 2 - 1, -1, 3, 1, d.feet); px(c, d.w / 2 - 3 + step / 2, -1, 3, 1, d.feet);
+  if (pose === "air") { px(c, -d.w / 2, -legH + 1, d.w, 2, d.legs); }
+  // torso
+  const tx = -d.w / 2 + lean;
+  px(c, tx, torsoY, d.w, d.h - legH + 5, body);
+  if (d.body === "skin") { px(c, tx + 1, torsoY + 2, 2, 1, "#a8724a"); px(c, tx + d.w - 3, torsoY + 2, 2, 1, "#a8724a"); }
+  // team accent: belt / scarf / sash
+  if (d.accent === "belt") { px(c, tx, -legH - 2, d.w, 2, tc); px(c, tx + d.w / 2 - 1, -legH - 2, 2, 2, "#ffcf4a"); }
+  if (d.accent === "sash") { px(c, tx, torsoY + 3, d.w, 1, tc); px(c, tx + 1, torsoY + 1, 1, 4, tc); }
+  if (d.accent === "scarf") {
+    px(c, tx, torsoY - 1, d.w, 2, tc);
+    const wave = Math.round(Math.sin(ph * 2) * 1);
+    px(c, tx - 3, torsoY - 1 + wave, 3, 1, tc); px(c, tx - 6, torsoY + wave * 2, 3, 1, td);
+  }
+  // head
+  const hx = -Math.ceil(d.head / 2) + lean, hy = torsoY - d.head;
+  px(c, hx, hy, d.head, d.head, skin);
+  px(c, hx, hy, d.head, 1, d.hair);
+  if (d.beard) px(c, hx, hy + d.head - 1, d.head, 1, d.hair);
+  if (d.mask) { px(c, hx, hy + 1, d.head, 1, d.mask); px(c, hx + d.head - 1, hy + 1, 1, 1, "#f6e7c8"); }
+  else { px(c, hx + d.head - 1, hy + 1, 1, 1, "#1a1020"); if (d.head > 3) px(c, hx + 1, hy + 1, 1, 1, "#1a1020"); }
+  if (d.bun) px(c, hx - 1, hy - 1, 2, 2, d.hair);
+  // arms
+  const armY = torsoY + 1, fist = d.gauntlet || skin, armCol = d.body === "skin" ? skin : body;
+  if (pose === "strike") { px(c, tx + d.w, armY + 1, 5, d.arm, armCol); px(c, tx + d.w + 4, armY, 2, d.arm + 1, fist); }
+  else if (pose === "cast") { px(c, tx - 1, armY - 4, d.arm, 5, armCol); px(c, tx + d.w - 1, armY - 4, d.arm, 5, armCol); px(c, tx - 1, armY - 5, d.arm, 2, fist); px(c, tx + d.w - 1, armY - 5, d.arm, 2, fist); }
+  else if (pose === "hurt") { px(c, tx - 2, armY - 2, d.arm, 4, armCol); px(c, tx + d.w, armY - 3, d.arm, 4, armCol); }
+  else { const sw = pose === "walk" ? (ph % 2 < 1 ? 1 : -1) : 0;
+         px(c, tx - d.arm + 1, armY + sw, d.arm, 5, armCol); px(c, tx + d.w - 1, armY - sw, d.arm, 5, armCol);
+         px(c, tx - d.arm + 1, armY + 5 + sw, d.arm, 1, fist); px(c, tx + d.w - 1, armY + 5 - sw, d.arm, 1, fist); }
+  c.restore();
+}
+
+// Finished sprite: the flat body drawn above, then lit from the top-left (lighter top edges, darker
+// bottom/right edges) and wrapped in a 1px ink outline, which is what makes small pixel figures read clearly.
+const SPR = new Map();
+function shadeHex(r, gg, b, f) { return f > 0 ? [r + (255 - r) * f, gg + (255 - gg) * f, b + (255 - b) * f] : [r * (1 + f), gg * (1 + f), b * (1 + f)]; }
+function sprite(kind, team, pose, ph, flip) {
+  const frame = pose === "walk" || pose === "idle" ? Math.floor(ph) % 2 : 0, wave = kind === "ninja" ? Math.floor(ph * 2) % 3 : 0;
+  const key = [kind, team, pose, frame, wave, flip].join("|");
+  if (SPR.has(key)) return SPR.get(key);
+  const S = 40, c = document.createElement("canvas"); c.width = S; c.height = S;
+  const x = c.getContext("2d"); x.translate(S / 2, S - 3);
+  drawFighter(x, kind, team, pose, frame + wave * 0.5, flip);
+  const img = x.getImageData(0, 0, S, S), d = img.data, out = new Uint8ClampedArray(d);
+  const A = (i, j) => i < 0 || j < 0 || i >= S || j >= S ? 0 : d[(j * S + i) * 4 + 3];
+  for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    const k = (j * S + i) * 4;
+    if (d[k + 3]) {
+      const f = !A(i, j - 1) ? 0.22 : (!A(i, j + 1) || !A(i + 1, j)) ? -0.28 : (!A(i - 1, j) ? 0.1 : 0);
+      if (f) { const [r, gg, b] = shadeHex(d[k], d[k + 1], d[k + 2], f); out[k] = r; out[k + 1] = gg; out[k + 2] = b; }
+    } else if (A(i - 1, j) || A(i + 1, j) || A(i, j - 1) || A(i, j + 1)) {
+      out[k] = 26; out[k + 1] = 16; out[k + 2] = 32; out[k + 3] = 255;
+    }
+  }
+  x.setTransform(1, 0, 0, 1, 0, 0); x.putImageData(new ImageData(out, S, S), 0, 0);
+  SPR.set(key, c); return c;
+}
+function portrait(kind, team) {
+  const c = document.createElement("canvas"); c.width = 24; c.height = 24;
+  const x = c.getContext("2d"); x.imageSmoothingEnabled = false;
+  x.drawImage(sprite(kind, team, "idle", 0, false), -20, -10, 64, 64); return c;
+}
+
+// ======================================================================= world: an isometric clay ring at dusk
+const K = 9.5, CX = W / 2, CY = 146;
+const iso = (x, z, y = 0) => [CX + (x - z) * K, CY + (x + z) * K / 2 - y * K];
+const stars = Array.from({ length: 70 }, (_, i) => [(i * 97) % W, (i * 53) % 110, i % 3]);
+let skyCache = null;
+function drawSky() {
+  if (!skyCache) {
+    skyCache = document.createElement("canvas"); skyCache.width = W; skyCache.height = H;
+    const s = skyCache.getContext("2d"); const bands = ["#1d1230", "#2c1840", "#46204c", "#6a2a4e", "#93394c", "#c2514a", "#e07a4a", "#f0a052"];
+    bands.forEach((col, i) => { s.fillStyle = col; s.fillRect(0, i * 22, W, 22); });
+    s.fillStyle = "#f0a052"; s.fillRect(0, bands.length * 22, W, H);
+    stars.forEach(([x, y, k]) => { s.fillStyle = k ? "#f6e7c8" : "#b9a27e"; s.fillRect(x, y, 1, 1); });
+    s.fillStyle = "#ffcf4a"; s.beginPath(); s.arc(W * 0.78, 168, 26, 0, Math.PI * 2); s.fill();          // low sun
+    s.fillStyle = "#3a1e3a"; for (let x = 0; x < W; x += 4) { const h = 14 + Math.round(10 * Math.abs(Math.sin(x * 0.031)) + 6 * Math.abs(Math.sin(x * 0.11))); s.fillRect(x, H - 60 - h, 4, h + 60); }
+    s.fillStyle = "#24132a"; for (let x = 0; x < W; x += 3) { const h = 6 + Math.round(8 * Math.abs(Math.sin(x * 0.05 + 2))); s.fillRect(x, H - 34 - h, 3, h + 34); }
+  }
+  g.drawImage(skyCache, 0, 0);
+}
+function drawRing(radius) {
+  // side wall of the raised disc
+  for (let a = 0; a < Math.PI * 2; a += 0.02) {
+    const [x, y] = iso(Math.cos(a) * radius, Math.sin(a) * radius);
+    if (y < CY) continue;
+    px(g, x, y, 2, 10, a % 0.4 < 0.2 ? "#6e3420" : "#5c2a1a");
+  }
+  // clay tiles, clipped to the ring's ellipse so the edge is round
+  g.save(); g.beginPath();
+  for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.04) { const [x, y] = iso(Math.cos(a) * radius, Math.sin(a) * radius); a ? g.lineTo(x, y) : g.moveTo(x, y); }
+  g.clip();
+  const step = 1.5;
+  for (let i = -radius; i < radius; i += step) for (let j = -radius; j < radius; j += step) {
+    const mx = i + step / 2, mz = j + step / 2; if (mx * mx + mz * mz > (radius + step) * (radius + step)) continue;
+    const pts = [iso(i, j), iso(i + step, j), iso(i + step, j + step), iso(i, j + step)];
+    const shade = ((Math.round(i / step) + Math.round(j / step)) & 1) ? "#b8643c" : "#a9582f";
+    g.fillStyle = shade; g.beginPath(); pts.forEach(([x, y], k) => k ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); g.fill();
+  }
+  g.restore();
+  // painted inner circle + rope edge with posts
+  g.strokeStyle = "#e89a5c"; g.lineWidth = 1; g.beginPath();
+  for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.05) { const [x, y] = iso(Math.cos(a) * radius * 0.35, Math.sin(a) * radius * 0.35); a ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+  g.strokeStyle = "#f6e7c8"; g.beginPath();
+  for (let a = 0; a <= Math.PI * 2 + 0.01; a += 0.05) { const [x, y] = iso(Math.cos(a) * (radius - 0.3), Math.sin(a) * (radius - 0.3), 0.15); a ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+}
+function ringPosts(radius, front) {
+  for (let k = 0; k < 8; k++) {
+    const a = k * Math.PI / 4 + Math.PI / 8, x0 = Math.cos(a) * radius, z0 = Math.sin(a) * radius;
+    if ((x0 + z0 > 0) !== front) continue;
+    const [x, y] = iso(x0, z0); px(g, x - 1, y - 9, 3, 10, "#4a2a1a"); px(g, x - 1, y - 10, 3, 1, "#ffcf4a");
+  }
+}
+
+// ======================================================================= replay playback
+let replay, t = 0, prevT = 0, playing = true, speed = 1, done = false, evIdx = 0, shake = 0, realDt = 0;
+let fighters = {}, sparks = [], feedEls = [];
+const short = n => n.replace(/^(red|blue)_/, "");
+function frameAt(time) {
+  const F = replay.frames; let lo = 0, hi = F.length - 1;
+  while (lo < hi) { const m = (lo + hi + 1) >> 1; if (F[m].t <= time) lo = m; else hi = m - 1; }
+  const a = F[lo], b = F[Math.min(lo + 1, F.length - 1)];
+  return [a, b, b.t > a.t ? Math.min(1, (time - a.t) / (b.t - a.t)) : 0];
+}
+const slowAt = time => replay.events.some(e => e.type === "ko" && time > e.t - 0.4 && time < e.t + 0.8) ? 0.3 : 1;
+
+function build(i) {
+  replay = R[i]; t = 0; prevT = 0; done = false; evIdx = 0; shake = 0; sparks = [];
+  fighters = {};
+  const seen = {};
+  for (const [name, u] of Object.entries(replay.units)) {
+    const n = Object.values(replay.units).filter(v => v.character === u.character).length;
+    seen[u.character] = (seen[u.character] || 0) + 1;
+    fighters[name] = { kind: u.character, team: u.team, flip: u.team === "blue", lastHit: -9, lastAtk: -9, lastCast: -9, fall: 0,
+                       label: (CAST[u.character] || CAST.ninja).title + (n > 1 ? " " + seen[u.character] : "") };
+  }
+  document.getElementById("title").textContent = replay.title;
+  document.getElementById("banner").style.display = "none";
+  document.getElementById("feed").innerHTML = "";
+  for (const side of ["left", "right"]) {
+    const team = side === "left" ? "red" : "blue", el = document.getElementById(side); el.innerHTML = "";
+    for (const [name, f] of Object.entries(fighters)) if (f.team === team) {
+      const d = CAST[f.kind] || CAST.ninja, card = document.createElement("div");
+      card.className = "card"; card.style.setProperty("--team", TEAM[team]); card.id = "card-" + name;
+      card.append(portrait(f.kind, team));
+      card.insertAdjacentHTML("beforeend", `<div><div class="nm">${f.label}</div><div class="cls">${d.cls}</div></div><div class="pct" id="pct-${name}">0%</div>`);
+      el.append(card);
+    }
+  }
+}
+
+function feed(text, ko) {
+  const box = document.getElementById("feed"), d = document.createElement("div");
+  d.textContent = text; if (ko) d.className = "ko"; box.prepend(d);
+  setTimeout(() => d.style.opacity = 0, 2400); setTimeout(() => d.remove(), 3300);
+  while (box.children.length > 5) box.lastChild.remove();
+}
+function spark(x, z, col, n, big) { for (let k = 0; k < n; k++) { const a = Math.random() * Math.PI * 2, s = (big ? 30 : 16) * (0.4 + Math.random()); sparks.push({ x, z, y: 1.2, vx: Math.cos(a) * s, vy: -Math.random() * s - 6, age: 0, col }); } }
+
+function events() {
+  while (evIdx < replay.events.length && replay.events[evIdx].t <= t) {
+    const e = replay.events[evIdx++], src = fighters[e.src], dst = fighters[e.dst];
+    if (e.type === "hit" && dst) { dst.lastHit = t; if (src) src.lastAtk = t; dst.hx = e.knockback; spark(dst.x ?? 0, dst.z ?? 0, "#ffcf4a", 6 + Math.min(14, e.knockback | 0), e.knockback > 8); shake = Math.max(shake, Math.min(4, e.knockback / 4)); if (e.knockback > 8) feed(`${src?.label || short(e.src)} lands ${e.ability.replace(/_/g, " ")}`); }
+    if (e.type === "wall" && src) { src.lastCast = t; feed(`${src.label} raises a wall`); }
+    if (e.type === "channel_release" && src) { src.lastCast = t; spark(src.x, src.z, "#e89a5c", 26, true); shake = 5; feed(`${src.label}: ${e.ability.replace(/_/g, " ")} at ${Math.round(e.power * 100)}%`); }
+    if (e.type === "channel_interrupt" && src) feed(`${src.label}'s ${e.ability.replace(/_/g, " ")} interrupted`);
+    if (e.type === "blocked" && src) spark(src.tx ?? 0, src.tz ?? 0, "#f6e7c8", 3, false);
+    if (e.type === "ko" && src) { feed(`K.O.  ${src.label} is out`, true); shake = 7; flash = 1; }
+  }
+}
+let flash = 0;
+
+function update() {
+  const sdt = Math.max(0, Math.min(0.1, t - prevT)); prevT = t;
+  if (t >= replay.duration && !done) {
+    done = true; const bn = document.getElementById("banner"); bn.style.display = "flex";
+    document.getElementById("bannerText").textContent = replay.winner === "draw" ? "DRAW" : `${replay.winner.toUpperCase()} WINS`;
+    document.getElementById("bannerText").style.color = TEAM[replay.winner] || "#ffcf4a";
+    document.getElementById("bannerSub").textContent = "press Play to watch again";
+  }
+  events();
+  const [a, b, k] = frameAt(t), B = Object.fromEntries(b.u.map(u => [u[0], u]));
+  for (const ua of a.u) {
+    const f = fighters[ua[0]]; if (!f) continue; const ub = B[ua[0]] || ua;
+    const x = ua[2] + (ub[2] - ua[2]) * k, z = ua[3] + (ub[3] - ua[3]) * k, vx = ub[2] - ua[2], vz = ub[3] - ua[3];
+    if (Math.abs(vx - vz) > 0.02) f.flip = (vx - vz) < 0;
+    f.moving = Math.hypot(vx, vz) > 0.03; f.x = x; f.z = z; f.alive = !!ua[5]; f.air = !!ua[6]; f.chan = !!ua[7]; f.dmg = ua[4];
+    f.fall = f.alive ? 0 : f.fall + sdt;
+    const pct = document.getElementById("pct-" + ua[0]);
+    if (pct) { pct.textContent = f.alive ? `${Math.round(f.dmg)}%` : "OUT"; const h = Math.min(1, f.dmg / 150);
+      pct.style.color = f.alive ? `rgb(255,${Math.round(240 - 190 * h)},${Math.round(220 - 200 * h)})` : "#b9a27e";
+      document.getElementById("card-" + ua[0]).classList.toggle("out", !f.alive); }
+  }
+  // shuriken targets for "blocked" sparks
+  for (const f of Object.values(fighters)) { const foe = Object.values(fighters).find(o => o.team !== f.team && o.alive); if (foe) { f.tx = (f.x + foe.x) / 2; f.tz = (f.z + foe.z) / 2; } }
+  sparks = sparks.filter(s => { s.age += sdt || realDt * 0; s.x += s.vx * sdt / K; s.z += s.vx * sdt / K; s.y -= s.vy * sdt / K; s.vy += 60 * sdt; return s.age < 0.5; });
+  shake = Math.max(0, shake - realDt * 10); flash = Math.max(0, flash - realDt * 2.5);
+  document.getElementById("clock").firstChild.textContent = Math.max(0, replay.duration - t).toFixed(1);
+  document.getElementById("time").textContent = `${t.toFixed(1)}s / ${replay.duration.toFixed(0)}s${slowAt(t) < 1 ? " · slow-mo" : ""}`;
+  document.getElementById("scrub").value = Math.round(t / replay.duration * 1000);
+  draw(a, b, k);
+}
+
+function draw(a, b, k) {
+  g.save();
+  if (shake > 0.05) g.translate(Math.round((Math.random() - 0.5) * shake), Math.round((Math.random() - 0.5) * shake));
+  drawSky(); drawRing(replay.radius); ringPosts(replay.radius, false);
+  // collect drawables and sort by depth (x + z) so nearer things draw on top
+  const items = [];
+  for (const w of a.w || []) {
+    const n = 8; for (let i = 0; i <= n; i++) { const x = w[0] + (w[2] - w[0]) * i / n, z = w[1] + (w[3] - w[1]) * i / n; items.push({ d: x + z, f: () => { const [sx, sy] = iso(x, z); px(g, sx - 3, sy - 12, 7, 12, "#7a6a5a"); px(g, sx - 3, sy - 12, 7, 2, "#a89a86"); px(g, sx - 3, sy - 1, 7, 1, "#4a3e34"); } }); }
+  }
+  for (const r of a.r || []) items.push({ d: r[0] + r[1], f: () => { const [sx, sy] = iso(r[0], r[1], 1.2 + Math.sin(t * 6 + r[0]) * 0.15); px(g, sx - 3, sy - 3, 6, 5, "#6b5a4a"); px(g, sx - 2, sy - 3, 3, 1, "#9a8a76"); } });
+  for (const s of a.s || []) items.push({ d: s[0] + s[1], f: () => { const [sx, sy] = iso(s[0], s[1], 1.1); const p = (Math.floor(t * 20) & 1); px(g, sx - 1, sy - 1, 3, 1, "#f6e7c8"); px(g, sx, sy - 2 + p, 1, 3, "#f6e7c8"); } });
+  for (const [name, f] of Object.entries(fighters)) {
+    if (f.x === undefined) continue;
+    items.push({ d: f.x + f.z, f: () => {
+      const lift = f.air ? 1.3 + Math.sin(t * 5) * 0.2 : 0, drop = f.alive ? 0 : f.fall * 30;
+      const [sx, sy] = iso(f.x, f.z, lift);
+      if (f.alive && drop === 0) { g.fillStyle = "#0006"; const [qx, qy] = iso(f.x, f.z); g.beginPath(); g.ellipse(qx, qy, 6, 2.5, 0, 0, Math.PI * 2); g.fill(); }
+      let pose = "idle";
+      if (!f.alive) pose = "down"; else if (f.air) pose = "air"; else if (t - f.lastHit < 0.2) pose = "hurt";
+      else if (t - f.lastAtk < 0.22) pose = "strike"; else if (f.chan || t - f.lastCast < 0.3) pose = "cast"; else if (f.moving) pose = "walk";
+      g.save();
+      if (pose === "hurt" && Math.floor(t * 30) & 1) g.globalAlpha = 0.6;
+      const spr = sprite(f.kind, f.team, pose, t * (pose === "walk" ? 8 : 2), f.flip);
+      g.drawImage(spr, Math.round(sx) - 40, Math.round(sy + drop) - 74, 80, 80);
+      g.restore();
+      if (f.chan) { g.strokeStyle = "#e89a5c"; const r = 6 + (t * 20 % 8); g.beginPath(); g.ellipse(Math.round(sx), Math.round(sy), r, r / 2, 0, 0, Math.PI * 2); g.stroke(); }
+      if (f.alive) { px(g, sx - 1, sy - 50, 3, 3, TEAM[f.team]); }
+    } });
+  }
+  items.sort((p, q) => p.d - q.d).forEach(it => it.f());
+  ringPosts(replay.radius, true);
+  for (const s of sparks) { const [sx, sy] = iso(s.x, s.z, s.y); px(g, sx, sy, 2, 2, s.col); }
+  if (flash > 0) { g.fillStyle = `rgba(255,240,200,${flash * 0.6})`; g.fillRect(0, 0, W, H); }
+  g.restore();
+  // scale the pixel buffer to the window, integer-crisp
+  const sw = view.clientWidth * devicePixelRatio, sh = view.clientHeight * devicePixelRatio;
+  if (view.width !== sw || view.height !== sh) { view.width = sw; view.height = sh; }
+  vctx.imageSmoothingEnabled = false; vctx.fillStyle = "#1a1020"; vctx.fillRect(0, 0, sw, sh);
+  const s = Math.max(1, Math.min(sw / W, sh / H)), dw = Math.floor(W * s), dh = Math.floor(H * s);
+  vctx.drawImage(buf, Math.floor((sw - dw) / 2), Math.floor((sh - dh) / 2), dw, dh);
+}
+
+// ======================================================================= ui
+const pick = document.getElementById("pick");
+R.forEach((r, i) => pick.insertAdjacentHTML("beforeend", `<option value="${i}">${r.title}</option>`));
+pick.onchange = () => { build(+pick.value); playing = true; document.getElementById("play").textContent = "Pause"; };
+document.getElementById("play").onclick = e => { if (done) { build(+pick.value); playing = true; } else playing = !playing; e.target.textContent = playing ? "Pause" : "Play"; };
+document.getElementById("speed").onchange = e => speed = +e.target.value;
+document.getElementById("scrub").oninput = e => { const nt = e.target.value / 1000 * replay.duration; if (nt < t) { const keep = playing; build(+pick.value); playing = keep; } t = nt; prevT = nt; evIdx = replay.events.findIndex(x => x.t > nt); if (evIdx < 0) evIdx = replay.events.length; };
+window.__seek = time => { build(+pick.value); t = time; prevT = time; evIdx = replay.events.findIndex(x => x.t > time); if (evIdx < 0) evIdx = replay.events.length; };
+const params = new URLSearchParams(location.search);
+pick.value = params.get("fight") || 0; build(+pick.value); window.__ready = true;
+let last = performance.now();
+(function loop(now) {
+  realDt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (playing && !done) t = Math.min(replay.duration, t + realDt * speed * slowAt(t));
+  update(); requestAnimationFrame(loop);
+})(performance.now());
+</script>
+</body>
+</html>

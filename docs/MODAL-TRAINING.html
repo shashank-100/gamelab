@@ -76,9 +76,9 @@ cat runs/qwen35-9b/summary.json</pre>
 <h3><span class="step">5</span>Read the result</h3>
 <p>Compare with the laptop run (same held-out generator; 60 tasks there vs. 200 here):</p>
 <table><tr><th>Stage</th><th>Laptop: Qwen2.5-0.5B</th><th>Modal: Qwen3.5-9B</th></tr>
-<tr><td>Base</td><td>5% accuracy, 95% invalid</td><td>(fill in)</td></tr>
-<tr><td>After SFT</td><td>65%, 13% invalid</td><td>(fill in)</td></tr>
-<tr><td>After GRPO (best)</td><td>70%, 3% invalid</td><td>(fill in)</td></tr></table>
+<tr><td>Base</td><td>5% accuracy, 95% invalid</td><td>87.5% (easy) · 50% (hard)</td></tr>
+<tr><td>After SFT</td><td>65%, 13% invalid</td><td>98.5% (easy) · 80% (hard)</td></tr>
+<tr><td>After GRPO (best)</td><td>70%, 3% invalid</td><td>no signal (easy, stopped) · <b>92.5%</b> (hard)</td></tr></table>
 <p>What to look for: a 9B base model should already write many valid edits from the prompt alone, so the interesting numbers are how much SFT and GRPO add on top, and whether GRPO lowers the invalid rate further.</p>
 </div>
 

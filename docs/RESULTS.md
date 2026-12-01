@@ -1,5 +1,48 @@
 # Results
 
+## Experiment E — Qwen3.5-9B tab model on a GPU, easy and hard edit tasks (2026-12-01)
+
+Unsloth + TRL on one Modal H100 (`modal_train.py`, `src/gamelab/rl/train_unsloth.py`, guide in `docs/MODAL-TRAINING.md`).
+Qwen3.5-9B (post-trained, thinking off), bf16 LoRA r = 16 on all linear layers. SFT, then GRPO with 8 samples per request,
+8 requests per step, lr 1e-5, KL β = 0, grad clip 0.1. Reward = `gamelab.rl.tasks.reward`, now with simulator checks.
+Held-out: 200 tasks, greedy decoding, disjoint seeds from SFT and RL data.
+
+**Easy tasks (the Experiment D generator): saturated.**
+
+| Stage | Accuracy | Invalid edits |
+|---|---|---|
+| Base | 87.5% | 8.5% |
+| After SFT (60 steps, ~4 min) | 98.5% | 0% |
+
+GRPO then logged `frac_reward_zero_std = 1.0` (every sample in every group scored 1.0, so no advantage and no gradient).
+Stopped at step 12; nothing left for RL to learn.
+
+**Hard tasks (`src/gamelab/rl/hard_tasks.py`, `data/hard/`).** Renamed and perturbed games, cross-references, six-member
+edits, 2–3 edits per request, and behavioural requests checked by simulating 10 seeds ("make the fight fair: each side wins
+3–7 of 10", "make 8 of 10 fights last 35 s"). Every task is verified when built: the untouched start fails and a reference
+edit found by searching the simulator scores 1.0. 200 held-out, 480 SFT, 800 RL tasks.
+
+| Task kind | Base | After SFT (30 steps) | GRPO step 25 | GRPO step 50 | GRPO step 75 | **Final (best)** |
+|---|---|---|---|---|---|---|
+| cross_ref | 97% | 100% | 100% | 100% | 100% | 100% |
+| composite (2 edits) | 78% | 100% | 100% | 100% | 100% | 100% |
+| composite (3 edits) | 66% | 100% | 100% | 100% | 100% | 100% |
+| every_member | 74% | 100% | 100% | 100% | 100% | 100% |
+| arena_length | 0% | 100% | 100% | 92% | 92% | 100% |
+| brawl_length | 0% | 46% | 100% | 100% | 100% | **100%** |
+| brawl_fair | 7% | 41% | 78% | 78% | 81% | **85%** |
+| arena_balance | 13% | 27% | 33% | 20% | 20% | 27% |
+| **Overall** | **50%** (21.5% invalid) | **80%** (0% invalid) | 92% | 90.5% | 91% | **92.5%** |
+
+- SFT solves everything that is reading and editing the file (to 100%) and removes invalid edits.
+- GRPO solves most of what SFT can't: predicting what an edit does in play. brawl_length 46% → 100%, brawl_fair 41% → 85%.
+- arena_length jumps 0% → 100% with SFT alone: likely a rule of thumb from the references (set the foe's health to ~500)
+  that happens to work for these games, not real prediction.
+- arena_balance (make the hero win 4–7 of 10, changing only the foe) stays at 20–33%: the open problem.
+- Training reward rose from 0.84 (first 10 steps) to 0.96 (last 10); the share of all-same groups rose from 76% to 97%,
+  so RL ran out of signal by the end. Harder balance tasks or a multi-turn simulate tool are the next step.
+- Total 27.5 min on the H100 including evals. Logs: `runs/` (not committed), Modal volume `gamelab-runs/qwen35-9b-hard`.
+
 ## Experiment D — RL on a small "tab model" (2026-11-14)
 
 Qwen2.5-0.5B-Instruct + LoRA (rank 16, 16 layers), on an 8 GB Apple M3 with MLX. The model writes edits in a tiny edit
