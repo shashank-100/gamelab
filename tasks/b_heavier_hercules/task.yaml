@@ -1,0 +1,17 @@
+id: b_heavier_hercules
+category: feel
+prompt: The hercules should feel twice as heavy and a little slower, but he still needs to win at least 35% of 1v1s against the akira.
+start: start.yaml
+allowed_changes: ['characters[hercules].weight', 'characters[hercules].speed']
+checks:
+- {kind: spec, path: 'characters[hercules].weight', op: ==, value: 4.0}
+- {kind: spec, path: 'characters[hercules].speed', op: <, value: 3.5}
+- {kind: spec, path: 'characters[hercules].speed', op: '>=', value: 2.5}
+- kind: sim
+  seeds: 20
+  policy: auto
+  assert:
+  - rate:
+      outcome: [red]
+    min: 0.35
+    max: 1.0

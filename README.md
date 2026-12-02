@@ -1,11 +1,11 @@
 # GameLab
 
-<p align="center"><img src="docs/media/gamelab_3v3.gif" width="720" alt="3D replay of a simulated 3v3 GameLab fight: red team (wrestler, earthbender, ninja) vs three blue ninjas on a floating platform, with walls, orbiting rocks and damage percentages"></p>
-<p align="center"><b><a href="https://shashank-100.github.io/gamelab/docs/demo/">▶ Watch it live in your browser</a></b> · <a href="docs/media/gamelab_3v3.mp4">full MP4</a><br><sub>Characters: "Robot Expressive" by Tomás Laulhé (CC0), from the three.js examples.</sub></p>
+<p align="center"><img src="docs/media/gamelab_pixel_1v1.gif" width="720" alt="Pixel-art replay of a simulated GameLab 1v1: HERCULES, a red heavy grappler, against AKIRA, a blue hooded swordsman, on a round floating arena at sunset, ending in a slow-motion K.O. and RED WINS"></p>
+<p align="center"><b><a href="https://shashank-100.github.io/gamelab/docs/demo/pixel.html">▶ Watch it live in your browser</a></b> · <a href="docs/media/gamelab_pixel_1v1.mp4">full MP4</a> · <a href="docs/media/gamelab_3v3.mp4">3D version</a><br><sub>Pixel fighters: our own characters, art generated with Gemini. 3D characters: "Robot Expressive" by Tomás Laulhé (CC0), from the three.js examples.</sub></p>
 
 **Agents change a game by editing a small design file; a deterministic physics simulator is the ground truth.**
 
-**Pixel replay viewer:** `docs/demo/pixel.html`, live at https://shashank-100.github.io/gamelab/docs/demo/pixel.html: the same fights as 2D pixel art, with our own fighters OTTO (heavy grappler), MARA (earth shaper) and NIX (light striker).
+**Pixel replay viewer:** `docs/demo/pixel.html`, live at https://shashank-100.github.io/gamelab/docs/demo/pixel.html: the same fights as 2D pixel art, with our own fighters HERCULES (heavy grappler), GAIA (earth shaper) and AKIRA (light striker).
 
 **3D replay viewer:** `docs/demo/index.html`, live at https://shashank-100.github.io/gamelab/docs/demo/ (replays of real simulator runs: 1v1 and 3v3, walls, rocks, channels, ring-outs). Regenerate with `uv run python tools/export_replay.py`.
 
@@ -20,7 +20,7 @@ On a GPU, Qwen3.5-9B on harder, simulator-checked edit tasks: **50% → 80% (SFT
 
 A character in the DSL (abridged from `games/pro_bending.yaml`):
 ```yaml
-- name: wrestler
+- name: hercules
   weight: 2.0
   speed: 3.5
   abilities:

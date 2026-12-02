@@ -1,0 +1,14 @@
+id: b_balance_hercules_op
+category: balance
+prompt: The hercules wins way too often in 1v1. Rebalance it so each side wins between 35% and 65% of fights, only touching the hercules's abilities.
+start: start.yaml
+allowed_changes: ['characters[hercules].abilities']
+checks:
+- kind: sim
+  seeds: 20
+  policy: auto
+  assert:
+  - rate:
+      outcome: [red]
+    min: 0.35
+    max: 0.65

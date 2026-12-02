@@ -1,8 +1,8 @@
 id: b_balance_3v3
 category: balance
-prompt: Three ninjas crush the mixed red team in 3v3. Make it fair (red wins 35-65%) by changing only the ninja.
+prompt: Three akira crush the mixed red team in 3v3. Make it fair (red wins 35-65%) by changing only the akira.
 start: start.yaml
-allowed_changes: ['characters[ninja]']
+allowed_changes: ['characters[akira]']
 checks:
 - kind: sim
   seeds: 20

@@ -5,7 +5,7 @@ game:
   max_seconds: 90
   seed: 1
 characters:
-- name: wrestler
+- name: hercules
   weight: 2.0
   speed: 3.5
   radius: 0.9
@@ -14,7 +14,7 @@ characters:
   - {name: rock_wall, kind: wall, button: b, cooldown: 6, length: 5, duration: 3}
   - {name: earthquake, kind: channel, button: a+b, cooldown: 7, min_time: 0.3, max_time: 2.0, rooted: true, interruptible: true, release: shockwave,
     radius: 4, damage_min: 5, damage_max: 20, knockback_min: 6, knockback_max: 22}
-- name: ninja
+- name: akira
   weight: 0.8
   speed: 6
   radius: 0.5
@@ -24,6 +24,6 @@ characters:
   - {name: leap, kind: jump, button: a+b, cooldown: 4, duration: 0.7, air_speed: 1.5, landing_radius: 2.5, landing_damage: 5, landing_knockback: 9}
 teams:
   red:
-  - {character: wrestler}
+  - {character: hercules}
   blue:
-  - {character: ninja}
+  - {character: akira}

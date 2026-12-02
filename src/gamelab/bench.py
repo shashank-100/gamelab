@@ -14,7 +14,7 @@ Task file (tasks/<id>/task.yaml):
       {time: {min: 10, max: 40}}
       {before: [enrage, teleport], where: {src: boss}}       # first A happens before first B (where_a / where_b filter each side)
       {gap: teleport, where: {src: boss}, min: 5}            # consecutive events at least this far apart
-      {value: hit, where: {src: red_wrestler}, field: knockback, agg: max, min: 20}   # aggregate an event field
+      {value: hit, where: {src: red_hercules}, field: knockback, agg: max, min: 20}   # aggregate an event field
       {rate: {outcome: [red]}, min: 0.35, max: 0.65}         # fraction of seeds where the inner assertion holds
     events also include {type: mode, src, mode: chase|flee|idle, hp_pct} whenever an enemy's movement changes
 

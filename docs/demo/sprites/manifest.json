@@ -1,0 +1,20 @@
+{
+ "gaia": {
+  "name": "GAIA",
+  "poses": [
+   "idle_1"
+  ]
+ },
+ "akira": {
+  "name": "AKIRA",
+  "poses": [
+   "idle_1"
+  ]
+ },
+ "hercules": {
+  "name": "HERCULES",
+  "poses": [
+   "idle_1"
+  ]
+ }
+}

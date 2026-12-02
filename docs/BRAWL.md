@@ -45,8 +45,8 @@ Cooldowns start when the ability is used (for channels, when released or interru
 ## teams
 ```yaml
 teams:
-  red:  [{character: wrestler}]
-  blue: [{character: ninja}, {character: ninja, spawn: [3, 2]}]   # spawn = offset from center (optional)
+  red:  [{character: hercules}]
+  blue: [{character: akira}, {character: akira, spawn: [3, 2]}]   # spawn = offset from center (optional)
 ```
 At least two teams. Units are named `<team>_<character>` (plus `_<n>` when a team has duplicates).
 

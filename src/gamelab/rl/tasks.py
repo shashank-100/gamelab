@@ -115,12 +115,12 @@ NUMERIC = {
               ("the boss's speed", "enemies[boss].speed", 1, 8, int),
               ("the boss's attack damage", "enemies[boss].attack.damage", 2, 40, int),
               ("the fight time limit", "game.max_seconds", 30, 300, int)],
-    "pro_bending": [("the wrestler's weight", "characters[wrestler].weight", 1, 5, float),
-                    ("the ninja's speed", "characters[ninja].speed", 3, 12, int),
-                    ("the grapple slam knockback", "characters[wrestler].abilities[grapple_slam].knockback", 3, 25, int),
-                    ("the shuriken damage", "characters[ninja].abilities[shuriken].damage", 1, 15, int),
-                    ("the rock wall length", "characters[wrestler].abilities[rock_wall].length", 2, 12, int),
-                    ("the leap duration", "characters[ninja].abilities[leap].duration", 0.3, 2.0, float),
+    "pro_bending": [("the hercules's weight", "characters[hercules].weight", 1, 5, float),
+                    ("the akira's speed", "characters[akira].speed", 3, 12, int),
+                    ("the grapple slam knockback", "characters[hercules].abilities[grapple_slam].knockback", 3, 25, int),
+                    ("the shuriken damage", "characters[akira].abilities[shuriken].damage", 1, 15, int),
+                    ("the rock wall length", "characters[hercules].abilities[rock_wall].length", 2, 12, int),
+                    ("the leap duration", "characters[akira].abilities[leap].duration", 0.3, 2.0, float),
                     ("the platform radius", "game.platform.radius", 8, 25, int),
                     ("the floor friction", "game.friction", 1, 8, int)],
 }
@@ -207,7 +207,7 @@ def gen(rng: random.Random) -> EditTask:
         return EditTask(f"Remove the warrior's {n} ability.", "arena", ["characters[warrior].abilities"],
                         [(f"characters[warrior].abilities[{n}]", "missing")], start, f"remove characters[warrior].abilities[{n}]")
     start = copy.deepcopy(BASES["pro_bending"])  # rebind a button
-    abil = {"wrestler": ["grapple_slam", "rock_wall", "earthquake"], "ninja": ["shuriken", "shadow_step", "leap"]}
+    abil = {"hercules": ["grapple_slam", "rock_wall", "earthquake"], "akira": ["shuriken", "shadow_step", "leap"]}
     who = rng.choice(list(abil))
     a1, a2 = rng.sample(abil[who], 2)
     b1 = get_path(FULL["pro_bending"], f"characters[{who}].abilities[{a1}].button")

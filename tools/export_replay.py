@@ -11,7 +11,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from gamelab import engines  # noqa: E402
 
 OUT = ROOT / "docs" / "demo" / "replays.js"
-FIGHTS = [("pro_bending", 0, "1v1: wrestler vs ninja"), ("pro_bending", 2, "1v1: rematch"), ("squad", 1, "3v3 squad")]
+FIGHTS = [("pro_bending", 0, "1v1: hercules vs akira"), ("pro_bending", 2, "1v1: rematch"), ("squad", 1, "3v3 squad")]
 EVENTS = {"hit", "ko", "wall", "rocks", "jump", "land", "channel_start", "channel_release", "channel_interrupt", "blocked", "wall_block"}
 
 
