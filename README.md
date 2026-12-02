@@ -1,7 +1,7 @@
 # GameLab
 
 <p align="center"><img src="docs/media/gamelab_pixel_1v1.gif" width="720" alt="Pixel-art replay of a simulated GameLab 1v1: HERCULES, a red heavy grappler, against AKIRA, a blue hooded swordsman, on a round floating arena at sunset, ending in a slow-motion K.O. and RED WINS"></p>
-<p align="center"><b><a href="https://shashank-100.github.io/gamelab/docs/demo/pixel.html">▶ Watch it live in your browser</a></b> · <a href="docs/media/gamelab_pixel_1v1.mp4">full MP4</a> · <a href="docs/media/gamelab_3v3.mp4">3D version</a><br><sub>Pixel fighters: our own characters, art generated with Gemini. 3D characters: "Robot Expressive" by Tomás Laulhé (CC0), from the three.js examples.</sub></p>
+<p align="center"><b><a href="https://shashank-100.github.io/gamelab/docs/demo/pixel.html">▶ Watch it live in your browser</a></b> · <a href="docs/media/gamelab_pixel_1v1.mp4">full MP4</a><br><sub>Pixel fighters: our own characters, art generated with Gemini. 3D characters: "Robot Expressive" by Tomás Laulhé (CC0), from the three.js examples.</sub></p>
 
 **Agents change a game by editing a small design file; a deterministic physics simulator is the ground truth.**
 
