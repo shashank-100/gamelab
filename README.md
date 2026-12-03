@@ -67,6 +67,57 @@ Credentials: `ANTHROPIC_API_KEY`, `.env` in this folder, or `ant auth login`.
 - Experiment D, RL "tab model" (Qwen 0.5B on a laptop): 5% base -> 65% after SFT -> 70% after GRPO.
 - Experiment E, Qwen3.5-9B on a Modal H100: easy tasks saturate (87.5% base -> 98.5% SFT, GRPO gets no signal); hard simulator-checked tasks 50% -> 80% SFT -> 92.5% GRPO.
 
+## Experiment E in detail: Qwen3.5-9B on hard edit tasks
+The model gets a game file and a designer request and answers with edit lines (`set characters[sumo].weight = 2`).
+`rl/tasks.py` → `reward()` scores every answer: −0.5 if the edit can't be applied or breaks the game, 0 if it changes
+anything outside the allowed paths, up to 0.25 for passing some checks, 1.0 when every check passes. Outcome checks
+play the edited game on 10 seeds.
+
+**Tasks** (`rl/hard_tasks.py`, built and verified once into `data/hard/`: 480 SFT, 800 train, 200 held-out).
+Names and numbers are randomised per task, so the model has to read the file.
+
+| Kind | Example request |
+|---|---|
+| cross_ref | Give the colossus 6 times the rogue's health. |
+| composite (2–3 edits) | Make the sprint cooldown 4; give the knight an area attack nova…; lower the ogre's health by 20%. |
+| every_member | Make every goblin 2 faster than it is now. |
+| brawl_fair (simulated) | Right now the sumo wins 10 of 10 fights. Rebalance so each fighter wins 3–7 of 10, changing only the sumo. |
+| brawl_length (simulated) | Fights are over in about 7 seconds. Make at least 8 of 10 last 30 s or longer without changing either fighter. |
+| arena_balance (simulated) | The monk beats the revenant in 10 of 10 fights. Make it 4–7 of 10, changing only the revenant. |
+| arena_length (simulated) | Make at least 7 of 10 fights last 40 s or more, but the paladin must still win half. Only change the behemoth. |
+
+**Held-out accuracy (200 tasks)**
+
+| | Base | After SFT | After GRPO |
+|---|---|---|---|
+| **Overall** | 50% | 80% | **92.5%** |
+| Invalid edits | 21.5% | 0% | 0% |
+| cross_ref | 97% | 100% | 100% |
+| composite (2 edits) | 78% | 100% | 100% |
+| composite (3 edits) | 66% | 100% | 100% |
+| every_member | 74% | 100% | 100% |
+| brawl_length | 0% | 46% | **100%** |
+| brawl_fair | 7% | 41% | **85%** |
+| arena_length | 0% | 100%* | 100%* |
+| arena_balance | 13% | 27% | 27% |
+
+SFT solves the read-and-edit tasks; GRPO is what moves the outcome tasks. \*arena_length is probably a learned rule of
+thumb (set the foe's health to about 500–600) rather than prediction. arena_balance is still unsolved. By the end 97% of
+GRPO groups scored identically, so the run had used up its signal.
+
+**Settings** (`src/gamelab/rl/train_unsloth.py`, launched by `modal_train.py`)
+
+| Setting | Value |
+|---|---|
+| Model | `unsloth/Qwen3.5-9B`, bf16, thinking off |
+| LoRA | r = 16, alpha = 32, all linear layers (q, k, v, o, gate, up, down) |
+| SFT | 30 steps × 16 reference edits (one pass over 480), lr 1e-4, loss on the edit only |
+| GRPO | 100 steps × 8 requests × 8 samples, lr 1e-5, temperature 1, β = 0, grad-norm clip 0.1 |
+| Evaluation | 200 held-out tasks, greedy decoding, every 25 steps; best adapter kept |
+| Compute | 1 × H100 on Modal, 27.5 minutes |
+
+Raw numbers: `runs/qwen35-9b-hard-log.jsonl` (every step and evaluation) and `runs/qwen35-9b-hard-summary.json`.
+
 ## Brawler (v2)
 Ring-out arena fighter: damage %, weight, knockback, walls, orbiting rocks, channeled abilities, jump, J/K/J+K buttons.
 `uv run gamelab play games/pro_bending.yaml` (WASD + J/K). Reference: docs/BRAWL.md.
