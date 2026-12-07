@@ -5,7 +5,7 @@
 
 **A 9B model trained with GRPO beats Claude Opus 5.5 at editing this game: 92.5% vs 78%** on the same 200 held-out tasks,
 same prompt, same simulator checker, one shot each. On "make the fight fair" it's 85% vs 37%, and it never writes a broken edit
-(Opus: 8.5%). [Comparison](docs/RESULTS.md#head-to-head-9b-grpo-vs-claude-opus-55-2026-12-07) · [Watch it balance a fight](https://shashank-100.github.io/gamelab/docs/demo/autobalance.html)
+(Opus: 8.5%). [Comparison](docs/RESULTS.md#head-to-head-9b-grpo-vs-claude-opus-55-2026-12-07) · [Try the model](https://shashank-100.github.io/gamelab/docs/demo/try.html) · [Watch it balance a fight](https://shashank-100.github.io/gamelab/docs/demo/autobalance.html)
 
 | Same 200 hard tasks | Qwen3.5-9B base | + SFT | **+ GRPO (ours)** | Claude Opus 5.5 |
 |---|---|---|---|---|

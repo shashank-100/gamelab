@@ -1,0 +1,15 @@
+{
+ "turns": 3,
+ "n": 200,
+ "first_turn_accuracy": 0.925,
+ "accuracy": 0.83,
+ "acc_arena_balance": 0.2,
+ "acc_arena_length": 0.769,
+ "acc_brawl_fair": 0.519,
+ "acc_brawl_length": 0.958,
+ "acc_composite2": 0.938,
+ "acc_composite3": 0.931,
+ "acc_cross_ref": 0.97,
+ "acc_every_member": 1.0,
+ "mean_turns": 2.32
+}

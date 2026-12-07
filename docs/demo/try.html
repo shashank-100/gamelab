@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameLab Try It</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#15121c; --paper:#efe9f5; --dim:#9d95ab; --red:#ef6b5b; --blue:#5b9cef; --gold:#f5c766; --panel:#1f1a29; --line:#2e2739; --ok:#6fd18a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--ink); color:var(--paper); font:16px/1.5 "Inter",system-ui,sans-serif; }
+  main { max-width:860px; margin:0 auto; padding:32px 16px 60px; }
+  h1 { font-size:clamp(28px,5vw,40px); font-weight:800; letter-spacing:-0.03em; margin:0 0 6px; line-height:1.1; }
+  .sub { color:var(--dim); margin:0 0 22px; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; margin:0 0 16px; box-shadow:0 20px 40px -24px #000c; }
+  label { font-size:13px; color:var(--dim); display:block; margin-bottom:6px; }
+  select, textarea { width:100%; font:inherit; color:var(--paper); background:var(--ink); border:1px solid var(--line); border-radius:10px; padding:12px; }
+  textarea { min-height:76px; resize:vertical; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; margin:10px 0 14px; }
+  .chip { font-size:13px; background:var(--line); border:0; color:var(--paper); border-radius:99px; padding:6px 12px; cursor:pointer; }
+  .go { font:600 15px "Inter",sans-serif; background:var(--gold); color:var(--ink); border:0; border-radius:99px; padding:12px 22px; cursor:pointer; }
+  .go:disabled { opacity:.5; cursor:wait; }
+  .row { display:grid; grid-template-columns:180px 1fr; gap:12px; }
+  .turn { border-top:1px solid var(--line); padding:14px 0; }
+  .turn:first-child { border-top:0; padding-top:0; }
+  .tn { font-size:12px; color:var(--dim); text-transform:uppercase; letter-spacing:.08em; }
+  pre { font:13px/1.5 "JetBrains Mono",monospace; color:var(--gold); white-space:pre-wrap; word-break:break-word; margin:6px 0 8px; }
+  .meter { height:10px; border-radius:99px; overflow:hidden; display:flex; background:var(--line); }
+  .meter i { display:block; height:100%; transition:width .8s cubic-bezier(.2,.8,.2,1); }
+  .stat { font-size:14px; color:var(--dim); margin-top:6px; }
+  .note { color:var(--dim); font-size:14px; }
+  .err { color:var(--red); }
+  a { color:var(--gold); }
+  @media (max-width:600px) { .row { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ask the game designer.</h1>
+  <p class="sub">A 9B model trained with GRPO (92.5% on held-out tasks, vs 78% for Claude Opus 5.5) edits the game file. The simulator then plays 10 real fights so you can see what the edit did.</p>
+
+  <div class="panel">
+    <div class="row">
+      <div><label for="game">Game</label>
+        <select id="game"><option value="pro_bending">Brawler: Hercules vs Akira</option><option value="arena">Arena: hero vs boss</option><option value="swarm">Swarm: hero vs goblins</option></select></div>
+      <div><label for="req">Your request</label><textarea id="req">Make fights last at least 35 seconds without changing either fighter.</textarea></div>
+    </div>
+    <div class="chips" id="chips"></div>
+    <button class="go" id="go">Edit the game</button>
+    <span class="note" id="status" style="margin-left:10px"></span>
+  </div>
+
+  <div class="panel" id="before" hidden></div>
+  <div class="panel" id="out" hidden></div>
+
+  <p class="note">First request after a quiet spell takes ~1–2 min while the GPU wakes up. <a href="autobalance.html">Auto-balance demo</a> · <a href="https://github.com/shashank-100/gamelab">GitHub</a></p>
+</main>
+<script>
+const API = "https://shashanktcoding--gamelab-serve-editor-web.us-east.modal.run";
+const $ = id => document.getElementById(id);
+const EXAMPLES = {
+  pro_bending: ["Make fights last at least 35 seconds without changing either fighter.", "Give akira's shuriken twice the knockback.", "Right now the hercules wins 8 of 10 fights. Rebalance so each fighter wins between 3 and 7 of 10, changing only the hercules."],
+  arena: ["Make the boss a real challenge: the hero should win only 4 to 7 of 10 fights. Change only the boss.", "Double the hero's health and make the fireball cost less cooldown."],
+  swarm: ["Make every goblin 2 faster than it is now.", "Give every goblin the mage's health."],
+};
+function chips() {
+  $("chips").innerHTML = EXAMPLES[$("game").value].map(e => `<button class="chip">${e}</button>`).join("");
+  [...$("chips").children].forEach(b => b.onclick = () => { $("req").value = b.textContent; });
+}
+$("game").onchange = () => { chips(); $("req").value = EXAMPLES[$("game").value][0]; };
+chips();
+
+function statsHtml(s, game) {
+  if (!s) return `<div class="stat err">This edit didn't apply.</div>`;
+  const o = s.outcomes, n = s.seeds;
+  const a = game === "pro_bending" ? (o.red || 0) : (o.win || 0);
+  const label = game === "pro_bending" ? "Hercules wins" : "hero wins";
+  return `<div class="meter"><i style="background:var(--red);width:${a / n * 100}%"></i><i style="background:var(--blue);width:${(n - a) / n * 100}%"></i></div>
+    <div class="stat">${label} ${a} of ${n} · average fight ${s.avg_seconds}s · ${Object.entries(o).map(([k, v]) => k + " " + v).join(", ")}</div>`;
+}
+
+$("go").onclick = async () => {
+  const game = $("game").value, request = $("req").value.trim();
+  if (!request) return;
+  $("go").disabled = true; $("status").textContent = "Thinking and simulating…";
+  $("out").hidden = $("before").hidden = true;
+  try {
+    const r = await fetch(API + "/edit", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ game, request, turns: 1 }) });
+    if (!r.ok) throw new Error((await r.json()).detail || r.status);
+    const d = await r.json();
+    $("before").innerHTML = `<div class="tn">Before</div>${statsHtml(d.before, game)}`;
+    $("out").innerHTML = d.trace.map((t, i) => `<div class="turn"><div class="tn">${i === 0 ? "Model's edit · after" : "Revision " + i}</div><pre>${t.edit.replace(/</g, "&lt;")}</pre>${statsHtml(t.stats, game)}</div>`).join("");
+    $("before").hidden = $("out").hidden = false;
+    $("status").textContent = "";
+  } catch (e) {
+    $("status").innerHTML = `<span class="err">Something went wrong (${e.message}). Try again.</span>`;
+  }
+  $("go").disabled = false;
+};
+</script>
+</body>
+</html>
