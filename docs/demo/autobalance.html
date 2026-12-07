@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GameLab Auto-Balance</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#15121c; --paper:#efe9f5; --dim:#9d95ab; --red:#ef6b5b; --blue:#5b9cef; --gold:#f5c766; --panel:#1f1a29; --line:#2e2739; --ok:#6fd18a; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--ink); color:var(--paper); font-family:"Inter",system-ui,sans-serif; font-size:16px; line-height:1.5; }
+  main { max-width:900px; margin:0 auto; padding:28px 16px 60px; }
+  h1 { font-size:clamp(28px,5vw,40px); font-weight:800; letter-spacing:-0.03em; margin:0 0 8px; line-height:1.1; }
+  .sub { color:var(--dim); margin:0 0 22px; }
+  .vs { display:flex; gap:12px; align-items:center; font-weight:600; font-size:14px; letter-spacing:.06em; margin:0 0 16px; flex-wrap:wrap; }
+  .red { color:var(--red); } .blue { color:var(--blue); }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:16px; box-shadow:0 20px 40px -24px #000c; padding:20px; margin:0 0 18px; }
+  svg { width:100%; height:auto; display:block; }
+  .big { font-size:clamp(34px,7vw,52px); font-weight:800; letter-spacing:-0.03em; line-height:1; transition:color .4s; }
+  .row { display:flex; justify-content:space-between; align-items:flex-end; gap:12px; flex-wrap:wrap; }
+  .edit { font-family:"JetBrains Mono",monospace; font-size:15px; color:var(--gold); word-break:break-word; margin-top:2px; }
+  .meter { height:12px; border-radius:99px; overflow:hidden; display:flex; margin-top:16px; background:var(--line); }
+  .meter i { display:block; height:100%; transition:width .8s cubic-bezier(.2,.8,.2,1); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  td, th { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); } td:nth-child(2) { font-family:"JetBrains Mono",monospace; font-size:13px; }
+  th { color:var(--dim); font-weight:normal; }
+  tr { transition:background .4s; } tr.on { background:#f5c76614; }
+  .fair { color:var(--ok); }
+  button { font:600 14px "Inter",sans-serif; background:var(--gold); color:var(--ink); border:0; border-radius:99px; padding:11px 20px; cursor:pointer; }
+  .note { color:var(--dim); font-size:14px; }
+  a { color:var(--gold); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Make the fight fair.</h1>
+  <p class="sub">One request. The balancer changes one number, simulates <span id="seeds">20</span> real fights, reads the win rate, and tries again until it's fair.</p>
+
+  <div class="vs"><span class="red" id="red">HERCULES</span><span>VS</span><span class="blue" id="blue">AKIRA</span></div>
+
+  <div class="panel">
+    <div class="row">
+      <div>
+        <div class="note">step <span id="stepn">0</span></div>
+        <div class="edit" id="edit">…</div>
+      </div>
+      <div style="text-align:right">
+        <div class="note"><span class="red" id="rname">Hercules</span> wins</div>
+        <div class="big" id="rate">–</div>
+      </div>
+    </div>
+    <div class="meter"><i id="mr" style="background:var(--red);width:50%"></i><i id="mb" style="background:var(--blue);width:50%"></i></div>
+  </div>
+
+  <div class="panel">
+    <svg id="chart" viewBox="0 0 640 260" role="img" aria-label="Win rate per balancing step"></svg>
+    <p class="note" style="margin:8px 0 0">Shaded band = fair (40–60%). Each dot is <span class="seeds2">20</span> simulated fights.</p>
+  </div>
+
+  <div class="panel">
+    <table><thead><tr><th>#</th><th>edit</th><th>win rate</th><th>avg fight</th></tr></thead><tbody id="rows"></tbody></table>
+  </div>
+
+  <p><button id="replay">▶ Replay</button></p>
+  <p class="note" id="insight"></p>
+  <p class="note"><a href="pixel.html">Watch the fights</a> · <a href="https://github.com/shashank-100/gamelab">GitHub</a></p>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let D, timer;
+const pct = x => Math.round(x * 100) + "%";
+
+function chart(upto) {
+  const W = 640, H = 260, L = 44, R = 16, T = 14, B = 34, t = D.trail;
+  const x = i => L + (W - L - R) * (t.length === 1 ? 0.5 : i / (t.length - 1));
+  const y = v => T + (H - T - B) * (1 - v);
+  let s = `<rect x="${L}" y="${y(0.6)}" width="${W - L - R}" height="${y(0.4) - y(0.6)}" fill="#6fd18a18" rx="8"/>`;
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) s += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#2e2739" stroke-dasharray="2 6"/><text x="${L - 8}" y="${y(v) + 5}" fill="#9d95ab" font-size="12" text-anchor="end" font-family="Inter">${v * 100}%</text>`;
+  const pts = t.slice(0, upto + 1);
+  const P = pts.map((p, i) => [x(i), y(p.red_win)]);
+  let d = P.length ? `M${P[0][0]},${P[0][1]}` : "";
+  for (let k = 1; k < P.length; k++) { const [x0, y0] = P[k - 1], [x1, y1] = P[k], cx = (x0 + x1) / 2; d += ` C${cx},${y0} ${cx},${y1} ${x1},${y1}`; }
+  s += `<path d="${d}" fill="none" stroke="#f5c766" stroke-width="2.5" stroke-linecap="round" opacity=".9"/>`;
+  pts.forEach((p, i) => {
+    const fair = p.red_win >= 0.4 && p.red_win <= 0.6;
+    s += `<circle cx="${x(i)}" cy="${y(p.red_win)}" r="6" fill="${fair ? "#6fd18a" : "#ef6b5b"}" stroke="#1f1a29" stroke-width="3"/>`;
+    s += `<text x="${x(i)}" y="${H - 10}" fill="#9d95ab" font-size="12" text-anchor="middle" font-family="Inter">${i}</text>`;
+  });
+  $("chart").innerHTML = s;
+}
+
+function show(i) {
+  const p = D.trail[i], fair = p.red_win >= 0.4 && p.red_win <= 0.6;
+  $("stepn").textContent = i + (fair ? " · FAIR" : "");
+  $("edit").textContent = p.edit;
+  $("rate").textContent = pct(p.red_win);
+  $("rate").className = "big " + (fair ? "fair" : "red");
+  $("mr").style.width = pct(p.red_win); $("mb").style.width = pct(1 - p.red_win);
+  [...$("rows").children].forEach((tr, j) => tr.className = j === i ? "on" : "");
+  chart(i);
+}
+
+function play() {
+  clearInterval(timer);
+  let i = 0; show(0);
+  timer = setInterval(() => { i++; if (i >= D.trail.length) return clearInterval(timer); show(i); }, 1100);
+}
+
+fetch("autobalance.json").then(r => r.json()).then(d => {
+  D = d;
+  const cap = s => s.toUpperCase();
+  $("red").textContent = cap(d.red); $("blue").textContent = cap(d.blue); $("rname").textContent = d.red;
+  $("seeds").textContent = d.seeds; document.querySelectorAll(".seeds2").forEach(e => e.textContent = d.seeds);
+  $("rows").innerHTML = d.trail.map(p => {
+    const fair = p.red_win >= 0.4 && p.red_win <= 0.6;
+    return `<tr><td>${p.step}</td><td>${p.edit.replace("set ", "")}</td><td class="${fair ? "fair" : ""}">${pct(p.red_win)}</td><td>${p.avg_seconds}s</td></tr>`;
+  }).join("");
+  const t = d.trail, last = t[t.length - 1];
+  $("insight").textContent = `Started at ${pct(t[0].red_win)} for ${d.red}. Fair after ${t.length - 1} edits (${d.field} ${t[0].value} → ${last.value}). `
+    + `Balance is a cliff here: tiny weight changes near the fair point swing the win rate by 30+ points, which is exactly what makes "make it fair" hard for a model to guess without simulating.`;
+  play();
+});
+$("replay").onclick = play;
+</script>
+</body>
+</html>

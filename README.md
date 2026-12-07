@@ -3,6 +3,18 @@
 <p align="center"><img src="docs/media/gamelab_pixel_1v1.gif" width="720" alt="Pixel-art replay of a simulated GameLab 1v1: HERCULES, a red heavy grappler, against AKIRA, a blue hooded swordsman, on a round floating arena at sunset, ending in a slow-motion K.O. and RED WINS"></p>
 <p align="center"><b><a href="https://shashank-100.github.io/gamelab/docs/demo/pixel.html">▶ Watch it live in your browser</a></b> · <a href="docs/media/gamelab_pixel_1v1.mp4">full MP4</a><br><sub>Pixel fighters: our own characters, art generated with Gemini. 3D characters: "Robot Expressive" by Tomás Laulhé (CC0), from the three.js examples.</sub></p>
 
+**A 9B model trained with GRPO beats Claude Opus 5.5 at editing this game: 92.5% vs 78%** on the same 200 held-out tasks,
+same prompt, same simulator checker, one shot each. On "make the fight fair" it's 85% vs 37%, and it never writes a broken edit
+(Opus: 8.5%). [Comparison](docs/RESULTS.md#head-to-head-9b-grpo-vs-claude-opus-55-2026-12-07) · [Watch it balance a fight](https://shashank-100.github.io/gamelab/docs/demo/autobalance.html)
+
+| Same 200 hard tasks | Qwen3.5-9B base | + SFT | **+ GRPO (ours)** | Claude Opus 5.5 |
+|---|---|---|---|---|
+| Overall | 50% | 80% | **92.5%** | 78% |
+| Make the fight fair (brawl_fair) | 7% | 41% | **85%** | 37% |
+| Make fights last N s (brawl_length) | 0% | 46% | **100%** | 96% |
+| Balance the arena (arena_balance) | 13% | 27% | 27% | 0% |
+| Broken edits | 21.5% | 0% | **0%** | 8.5% |
+
 **Agents change a game by editing a small design file; a deterministic physics simulator is the ground truth.**
 
 **Pixel replay viewer:** `docs/demo/pixel.html`, live at https://shashank-100.github.io/gamelab/docs/demo/pixel.html: the same fights as 2D pixel art, with our own fighters HERCULES (heavy grappler), GAIA (earth shaper) and AKIRA (light striker).

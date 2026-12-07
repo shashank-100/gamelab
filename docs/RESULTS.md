@@ -1,5 +1,28 @@
 # Results
 
+## Head-to-head: 9B GRPO vs Claude Opus 5.5 (2026-12-07)
+
+Claude Opus 5.5 (effort medium, headless Claude Code, no tools) on the same 200 held-out hard tasks as Experiment E,
+with the same system prompt, user message and checker (`tools/eval_claude.py`). One shot each, like the 9B model.
+Results: `runs/claude-hard/`. Equivalent API cost $2.60 for 200 tasks.
+
+| Task kind | 9B base | 9B + SFT | **9B + GRPO** | Opus 5.5 |
+|---|---|---|---|---|
+| cross_ref | 97% | 100% | 100% | 100% |
+| composite (2 edits) | 78% | 100% | 100% | 91% |
+| composite (3 edits) | 66% | 100% | 100% | 86% |
+| every_member | 74% | 100% | 100% | 96% |
+| arena_length | 0% | 100% | 100% | 77% |
+| brawl_length | 0% | 46% | 100% | 96% |
+| brawl_fair | 7% | 41% | **85%** | 37% |
+| arena_balance | 13% | 27% | 27% | 0% |
+| **Overall** | 50% | 80% | **92.5%** | **78%** |
+| Invalid edits | 21.5% | 0% | 0% | 8.5% |
+
+- Reading and editing the file is easy for Opus; it loses on requests whose answer depends on how numbers play out in
+  the simulator (fairness, balance), which is exactly what GRPO with simulator rewards teaches the small model.
+- Neither model solves arena_balance one shot; it needs simulating, not guessing (see the simulate loop below).
+
 ## Experiment E — Qwen3.5-9B tab model on a GPU, easy and hard edit tasks (2026-12-01)
 
 Unsloth + TRL on one Modal H100 (`modal_train.py`, `src/gamelab/rl/train_unsloth.py`, guide in `docs/MODAL-TRAINING.md`).

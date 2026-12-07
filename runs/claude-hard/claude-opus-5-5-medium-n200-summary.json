@@ -1,0 +1,22 @@
+{
+ "model": "claude-opus-5-5",
+ "effort": "medium",
+ "n": 200,
+ "accuracy": 0.78,
+ "invalid_rate": 0.085,
+ "acc_arena_balance": 0.0,
+ "acc_arena_length": 0.769,
+ "acc_brawl_fair": 0.37,
+ "acc_brawl_length": 0.958,
+ "acc_composite2": 0.906,
+ "acc_composite3": 0.862,
+ "acc_cross_ref": 1.0,
+ "acc_every_member": 0.963,
+ "refusals": 0,
+ "input_tokens": 251221,
+ "output_tokens": 32991,
+ "cost_usd": 2.6,
+ "errors": 0,
+ "backend": "cli",
+ "minutes": 2.3
+}

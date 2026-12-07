@@ -1,0 +1,76 @@
+{
+ "game": "pro_bending",
+ "red": "hercules",
+ "blue": "akira",
+ "seeds": 20,
+ "field": "weight",
+ "target": [
+  0.4,
+  0.6
+ ],
+ "trail": [
+  {
+   "step": 0,
+   "edit": "set characters[hercules].weight = 5.0",
+   "value": 5.0,
+   "red_win": 1.0,
+   "avg_seconds": 30.6
+  },
+  {
+   "step": 1,
+   "edit": "set characters[hercules].weight = 2.7",
+   "value": 2.7,
+   "red_win": 0.95,
+   "avg_seconds": 37.2
+  },
+  {
+   "step": 2,
+   "edit": "set characters[hercules].weight = 1.55",
+   "value": 1.55,
+   "red_win": 0.1,
+   "avg_seconds": 36.1
+  },
+  {
+   "step": 3,
+   "edit": "set characters[hercules].weight = 2.12",
+   "value": 2.12,
+   "red_win": 0.65,
+   "avg_seconds": 42.3
+  },
+  {
+   "step": 4,
+   "edit": "set characters[hercules].weight = 1.83",
+   "value": 1.83,
+   "red_win": 0.15,
+   "avg_seconds": 42.6
+  },
+  {
+   "step": 5,
+   "edit": "set characters[hercules].weight = 1.98",
+   "value": 1.98,
+   "red_win": 0.35,
+   "avg_seconds": 44.0
+  },
+  {
+   "step": 6,
+   "edit": "set characters[hercules].weight = 2.05",
+   "value": 2.05,
+   "red_win": 0.7,
+   "avg_seconds": 39.3
+  },
+  {
+   "step": 7,
+   "edit": "set characters[hercules].weight = 2.01",
+   "value": 2.01,
+   "red_win": 0.65,
+   "avg_seconds": 41.2
+  },
+  {
+   "step": 8,
+   "edit": "set characters[hercules].weight = 1.99",
+   "value": 1.99,
+   "red_win": 0.4,
+   "avg_seconds": 45.3
+  }
+ ]
+}
